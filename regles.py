@@ -30,7 +30,7 @@ from engine import envoyer, pause, afficher, creer_paquet, creer_defense, creer_
 plein_ecran = True          # True : le jeu s'ouvre en plein écran ; False : dans une fenêtre
 credits_depart = 200        # crédits pour acheter tes premières défenses
 vie_serveur = 30            # si elle tombe à 0, le serveur est compromis
-nombre_vagues = 20          # vagues à tenir pour gagner (0 = mode survie : vagues sans fin, record à battre)
+nombre_vagues = 0           # vagues à tenir pour gagner (0 = mode survie : vagues sans fin, record à battre)
 difficulte = "normal"       # "facile", "normal", "difficile" ou "tres difficile" (un record pour chaque niveau)
 survie_renfort = 15         # mode survie : % de vie gagné par les paquets à chaque vague
 delai_entre_paquets = 0.8   # secondes entre deux paquets d'une vague
@@ -40,10 +40,11 @@ delai_entre_paquets = 0.8   # secondes entre deux paquets d'une vague
 # attaque : vie retirée au serveur s'il passe     recompense : crédits s'il est bloqué
 # couleurs possibles : "rouge" "orange" "jaune" "vert" "cyan" "bleu" "violet" "rose" "blanc" "gris"
 
-spam_vie = 20
-spam_vitesse = 100
+
+spam_vie = 30
+spam_vitesse = 130
 spam_attaque = 1
-spam_recompense = 3
+spam_recompense = 4
 spam_couleur = "jaune"
 
 ver_vie = 45
@@ -109,12 +110,16 @@ def quand_paquet_touche(defense, paquet, degats):
         degats = degats * 2
     elif defense == "firewall" and paquet == "virus":
         degats = degats / 2
+    elif defense == "firewall" and paquet == "chiffre":
+        degats = 0
     return degats
 
 
 # Un paquet est bloqué (sa vie tombe à 0).
 #   recompense : les crédits prévus dans les réglages
 def quand_paquet_bloque(paquet, recompense):
+    if paquet == "ver":
+        envoyer("spam")
     return recompense
 
 
@@ -123,6 +128,11 @@ def quand_paquet_bloque(paquet, recompense):
 #   on renvoie les crédits donnés au début de la vague (0 = rien)
 def quand_vague_commence(numero):
     credits = 0
+    if numero % 3 == 0:
+        afficher("Attaque DDoS !", "danger")
+        for i in range(10):
+            envoyer("spam")
+        credits = 20
     return credits
 
 
@@ -130,7 +140,12 @@ def quand_vague_commence(numero):
 #   numero : le numéro de la vague     vie : la vie qui reste au serveur
 #   on renvoie les crédits de bonus (0 = pas de bonus)
 def quand_vague_finie(numero, vie):
-    bonus = 0
+    if vie == vie_serveur:
+        bonus = 30
+    elif vie >= 10:
+        bonus = 15
+    else:
+        bonus = 0
     return bonus
 
 
@@ -148,11 +163,18 @@ def vague(numero):
         pause(2)
         for i in range(numero - 1):
             envoyer("ver")
+    if numero >= 4:
+        for i in range(numero // 2):
+            envoyer("ver")
     if numero >= 5:
         pause(2)
-        for i in range(numero - 3):
+        budget = numero * 10
+        while budget >= 20:
             envoyer("virus")
-    if numero == nombre_vagues:
+            budget = budget - 20
+    if numero >= 6:
+        envoyer("chiffre")
+    if numero % 5 == 0:
         pause(3)
         afficher("Alerte : rançongiciel détecté !")
         envoyer("rancongiciel")
@@ -167,7 +189,11 @@ def vague(numero):
 #   creer_paquet("identifiant", nom="...", vie=..., vitesse=..., attaque=..., recompense=...,
 #                couleur="...", forme="...")
 #   formes : "enveloppe" "ver" "virus" "cadenas" "bombe"
-#
+
+creer_defense("tourelle_perso", nom="Super Tourelle", prix=60, degats=15, portee=150, cadence=1.5, couleur="rose", forme="tourelle")
+creer_amelioration("tourelle_perso", "A", nom="Dégâts accrus", prix=30, degats=10)
+creer_amelioration("tourelle_perso", "B", nom="Portée accrue", prix=30, portee=20)
+
 # Une défense : elle apparaît en bas de l'écran, sur la touche suivante (4, 5, 6)
 #   creer_defense("identifiant", nom="...", prix=..., degats=..., portee=..., cadence=...,
 #                 ralentissement=..., couleur="...", forme="...")
@@ -185,7 +211,8 @@ def vague(numero):
 # dans envoyer() et dans les événements. Le nom, lui, est celui affiché à l'écran.
 #
 # Exemple : enlève le # au début de la ligne pour l'essayer.
-# creer_paquet("cheval", nom="Cheval de Troie", vie=80, vitesse=90, attaque=4, recompense=12, couleur="rose", forme="bombe")
+creer_paquet("chiffre", nom="Paquet chiffré", vie=200, vitesse=100, attaque=5, recompense=20, couleur="bleu", forme="cadenas")
 
+# creer_paquet("cheval", nom="Cheval de Troie", vie=80, vitesse=90, attaque=4, recompense=12, couleur="rose", forme="bombe")
 
 lancer(globals())   # ne touche pas à cette ligne : elle lance le jeu
